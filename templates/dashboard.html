@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlanStack Dashboard</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0;
+      transition: background 0.4s, color 0.4s;
+    }
+
+    body.dark { background-color: #0f1117; color: #e0e0e0; }
+    body.light { background-color: #f5f6fa; color: #222; }
+
+    /* Navbar */
+    nav {
+      display: flex; justify-content: space-between; align-items: center;
+      background-color: #1c1f2b; padding: 15px 30px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      position: sticky; top: 0; z-index: 10; transition: background 0.4s;
+    }
+    body.light nav { background-color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+
+    nav h2 { color: #4dabf7; font-size: 24px; margin: 0; }
+    .user-info { display: flex; align-items: center; gap: 15px; }
+
+    .logout-btn {
+      background: #ff4d4d; color: #fff; padding: 8px 14px;
+      border-radius: 6px; text-decoration: none; transition: background 0.3s;
+    }
+    .logout-btn:hover { background: #ff3333; }
+
+    .theme-toggle {
+      background: #4dabf7; color: white; border: none; border-radius: 50%;
+      width: 35px; height: 35px; cursor: pointer; transition: background 0.3s;
+    }
+    .theme-toggle:hover { background: #339af0; }
+
+    /* Dashboard */
+    .dashboard-container { padding: 30px; max-width: 1200px; margin: auto; }
+    .dashboard-container h1 { font-size: 28px; color: #4dabf7; margin-bottom: 20px; }
+
+    /* Stats Section */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px; margin-bottom: 40px;
+    }
+    .stat-card {
+      background: #1e2230; padding: 20px; border-radius: 12px; text-align: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: background 0.4s;
+    }
+    body.light .stat-card { background: #fff; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+
+    .stat-card h3 { margin: 0; color: #4dabf7; }
+    .stat-card p { margin-top: 8px; font-size: 20px; font-weight: bold; }
+
+    /* Chart */
+    .chart-container {
+      background: #1e2230; border-radius: 12px; padding: 20px; margin-bottom: 40px;
+      text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    body.light .chart-container { background: #fff; }
+
+    canvas { width: 100%; max-width: 300px; }
+
+    /* Projects Grid */
+    .project-list {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .project-card {
+      background: #1e2230; border-radius: 12px; padding: 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      transition: transform 0.3s, background 0.3s;
+    }
+    body.light .project-card { background: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    .project-card:hover { transform: translateY(-5px); background: #24293a; }
+    body.light .project-card:hover { background: #f0f2f5; }
+
+    .project-card h3 { margin-bottom: 8px; }
+    .project-card p { color: #bbb; margin-bottom: 15px; }
+    body.light .project-card p { color: #555; }
+
+    .project-actions { display: flex; justify-content: space-between; }
+    .project-actions a {
+      background: #4dabf7; color: #fff; text-decoration: none;
+      padding: 8px 12px; border-radius: 6px; transition: background 0.3s;
+    }
+    .project-actions a:hover { background: #339af0; }
+
+    /* Add Project */
+    .add-project {
+      margin-top: 40px; background: #1e2230; padding: 25px;
+      border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    body.light .add-project { background: #fff; }
+    .add-project h2 { color: #4dabf7; margin-bottom: 15px; }
+    .add-project form { display: flex; flex-direction: column; gap: 12px; }
+
+    .add-project input, .add-project textarea {
+      padding: 10px; border-radius: 6px; border: none;
+      background: #2b3040; color: #fff; resize: none;
+    }
+    body.light .add-project input, body.light .add-project textarea {
+      background: #f1f1f1; color: #222;
+    }
+
+    .add-project button {
+      background: #4caf50; color: white; border: none; padding: 10px;
+      border-radius: 6px; cursor: pointer; transition: background 0.3s;
+    }
+    .add-project button:hover { background: #43a047; }
+  </style>
+</head>
+<body class="dark">
+
+  <!-- Navbar -->
+  <nav>
+    <h2>📋 PlanStack</h2>
+    <div class="user-info">
+      <button class="theme-toggle" id="themeBtn">🌙</button>
+      <span>👋 {{ username }}</span>
+      <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+    </div>
+  </nav>
+
+  <div class="dashboard-container">
+    <h1>Welcome Back, {{ username }} 👋</h1>
+
+    <!-- Stats Overview -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <h3>Total Projects</h3>
+        <p id="projectCount">{{ projects|length }}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Total Tasks</h3>
+        <p id="taskCount">{{ total_tasks or 0 }}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Completion Rate</h3>
+        <p id="completionRate">{{ completion_rate or 0 }}%</p>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="chart-container">
+      <h3>Project Completion Overview</h3>
+      <canvas id="progressChart"></canvas>
+    </div>
+
+    <!-- Project Grid -->
+    <div class="project-list" id="projectList">
+      {% for project in projects %}
+      <div class="project-card">
+        <h3>{{ project.name }}</h3>
+        <p>{{ project.description or "No description provided." }}</p>
+        <div class="project-actions">
+          <a href="{{ url_for('view_project', project_id=project.id) }}">View</a>
+          <a href="{{ url_for('delete_project', project_id=project.id) }}">Delete</a>
+        </div>
+      </div>
+      {% else %}
+      <p>No projects yet. Create one below 👇</p>
+      {% endfor %}
+    </div>
+
+    <!-- Add Project -->
+    <div class="add-project">
+      <h2>➕ Add New Project</h2>
+      <form action="{{ url_for('add_project') }}" method="POST">
+        <input type="text" name="name" placeholder="Project Name" required />
+        <textarea name="description" placeholder="Project Description" rows="3"></textarea>
+        <button type="submit">Add Project</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script>
+    // Theme toggle
+    const themeBtn = document.getElementById('themeBtn');
+    const body = document.body;
+    const chartColors = {
+      dark: ['#4caf50', '#2b3040'],
+      light: ['#4caf50', '#ddd']
+    };
+
+    themeBtn.addEventListener('click', () => {
+      if (body.classList.contains('dark')) {
+        body.classList.replace('dark', 'light');
+        themeBtn.textContent = '☀️';
+        updateChartTheme('light');
+      } else {
+        body.classList.replace('light', 'dark');
+        themeBtn.textContent = '🌙';
+        updateChartTheme('dark');
+      }
+    });
+
+    // Chart.js
+    const ctx = document.getElementById('progressChart').getContext('2d');
+    const progressChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Completed', 'Remaining'],
+        datasets: [{
+          data: [{{ completion_rate or 0 }}, {{ 100 - (completion_rate or 0) }}],
+          backgroundColor: chartColors.dark
+        }]
+      },
+      options: { plugins: { legend: { labels: { color: '#fff' } } } }
+    });
+
+    function updateChartTheme(mode) {
+      progressChart.data.datasets[0].backgroundColor = chartColors[mode];
+      progressChart.options.plugins.legend.labels.color = (mode === 'dark') ? '#fff' : '#000';
+      progressChart.update();
+    }
+  </script>
+</body>
+</html>

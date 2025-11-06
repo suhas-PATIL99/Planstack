@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ project.name }} | PlanStack</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    body {
+      background-color: #121212;
+      color: #fff;
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 20px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .edit-btn {
+      background: #333;
+      border: none;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .kanban-board {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      margin-top: 20px;
+    }
+
+    .column {
+      flex: 1;
+      background: #1e1e1e;
+      border-radius: 10px;
+      padding: 15px;
+      min-height: 300px;
+      transition: background 0.3s;
+    }
+
+    .column.drag-over {
+      background: #2b2b2b;
+    }
+
+    .column h3 {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .task {
+      background: #2b2b2b;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      cursor: grab;
+      transition: transform 0.2s, background 0.3s;
+    }
+
+    .task:hover {
+      background: #3a3a3a;
+      transform: scale(1.02);
+    }
+
+    .progress-bar {
+      width: 100%;
+      background: #333;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    .progress {
+      height: 10px;
+      background: #4caf50;
+      width: {{ completion_percent }}%;
+      transition: width 0.3s;
+    }
+
+    .counts {
+      margin: 10px 0;
+      font-size: 14px;
+      color: #ccc;
+    }
+
+    .task button {
+      margin-top: 5px;
+      background: #444;
+      border: none;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .task button:hover {
+      background: #666;
+    }
+
+    .add-task-btn {
+      background: #4caf50;
+      color: white;
+      border: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-top: 10px;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .add-task-btn:hover {
+      background: #45a049;
+    }
+
+    /* ✅ CHAT ASSISTANT STYLES */
+    #chat-btn {
+      position: fixed;
+      bottom: 25px;
+      right: 25px;
+      background: #4caf50;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      font-size: 26px;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.4);
+      transition: transform 0.2s;
+    }
+    #chat-btn:hover {
+      transform: scale(1.1);
+    }
+
+    #chat-assistant {
+      position: fixed;
+      bottom: 90px;
+      right: 25px;
+      width: 320px;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 10px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+      display: none;
+      flex-direction: column;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    #chat-header {
+      background: #2c2c2c;
+      padding: 10px;
+      border-top-left-radius: 10px;
+      border-top-right-radius: 10px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    #chat-messages {
+      padding: 10px;
+      height: 220px;
+      overflow-y: auto;
+      background: #121212;
+    }
+
+    .chat-msg.user {
+      text-align: right;
+      color: #4caf50;
+      margin: 6px 0;
+    }
+    .chat-msg.bot {
+      text-align: left;
+      color: #fff;
+      margin: 6px 0;
+    }
+
+    #chat-input-area {
+      display: flex;
+      border-top: 1px solid #333;
+    }
+
+    #chat-input {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      outline: none;
+      background: #1e1e1e;
+      color: #fff;
+      border-bottom-left-radius: 10px;
+    }
+
+    #chat-send {
+      background: #4caf50;
+      color: #fff;
+      border: none;
+      padding: 8px 12px;
+      border-bottom-right-radius: 10px;
+      cursor: pointer;
+    }
+
+    /* ✅ New: Overdue task highlight */
+    .overdue {
+      border: 1px solid #e74c3c;
+      background-color: #2b1e1e !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2 contenteditable="true" id="projectName">{{ project.name }}</h2>
+    <button class="edit-btn" id="saveProjectBtn">💾 Save</button>
+  </div>
+  <p contenteditable="true" id="projectDesc">{{ project.description }}</p>
+  <div class="counts">
+    <strong>{{ total_tasks }}</strong> Tasks | ✅ Completion: <strong id="progressText">{{ completion_percent }}%</strong>
+  </div>
+  <div class="progress-bar">
+    <div class="progress" id="progressBar"></div>
+  </div>
+
+  <div class="kanban-board">
+    <div class="column" data-status="To Do">
+      <h3>📝 To Do (<span id="todoCount">{{ tasks_todo|length }}</span>)</h3>
+      {% for task in tasks_todo %}
+      <div class="task {% if task.due_date and task.due_date < now().date() and task.status != 'Done' %}overdue{% endif %}" draggable="true" data-id="{{ task.id }}">
+        <strong>{{ task.title }}</strong><br>
+        <small>{{ task.description }}</small><br>
+        <small>📅 Due: {{ task.due_date.strftime('%Y-%m-%d') if task.due_date else 'Not set' }}</small><br>
+        <button class="edit-task">✏️ Edit</button>
+      </div>
+      {% endfor %}
+      <button class="add-task-btn" data-status="To Do">➕ Add Task</button>
+    </div>
+
+    <div class="column" data-status="In Progress">
+      <h3>⚙️ In Progress (<span id="progressCount">{{ tasks_inprogress|length }}</span>)</h3>
+      {% for task in tasks_inprogress %}
+      <div class="task {% if task.due_date and task.due_date < now().date() and task.status != 'Done' %}overdue{% endif %}" draggable="true" data-id="{{ task.id }}">
+        <strong>{{ task.title }}</strong><br>
+        <small>{{ task.description }}</small><br>
+        <small>📅 Due: {{ task.due_date.strftime('%Y-%m-%d') if task.due_date else 'Not set' }}</small><br>
+        <button class="edit-task">✏️ Edit</button>
+      </div>
+      {% endfor %}
+      <button class="add-task-btn" data-status="In Progress">➕ Add Task</button>
+    </div>
+
+    <div class="column" data-status="Done">
+      <h3>🏁 Done (<span id="doneCount">{{ tasks_done|length }}</span>)</h3>
+      {% for task in tasks_done %}
+      <div class="task" draggable="true" data-id="{{ task.id }}">
+        <strong>{{ task.title }}</strong><br>
+        <small>{{ task.description }}</small><br>
+        <small>📅 Due: {{ task.due_date.strftime('%Y-%m-%d') if task.due_date else 'Not set' }}</small><br>
+        <button class="edit-task">✏️ Edit</button>
+      </div>
+      {% endfor %}
+      <button class="add-task-btn" data-status="Done">➕ Add Task</button>
+    </div>
+  </div>
+
+  <!-- ✅ CHAT ASSISTANT HTML -->
+  <button id="chat-btn">💬</button>
+  <div id="chat-assistant">
+    <div id="chat-header">Task Assistant 🤖</div>
+    <div id="chat-messages"></div>
+    <div id="chat-input-area">
+      <input id="chat-input" type="text" placeholder="Ask about your tasks..." />
+      <button id="chat-send">Send</button>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('saveProjectBtn').addEventListener('click', async () => {
+      const name = document.getElementById('projectName').innerText.trim();
+      const desc = document.getElementById('projectDesc').innerText.trim();
+
+      const res = await fetch(`/update_project/{{ project.id }}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name, description: desc})
+      });
+      const data = await res.json();
+      if (data.success) alert("✅ Project updated!");
+    });
+
+    let draggedTask = null;
+    document.querySelectorAll('.task').forEach(task => {
+      task.addEventListener('dragstart', e => {
+        draggedTask = e.target;
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      task.addEventListener('dragend', () => draggedTask = null);
+    });
+
+    document.querySelectorAll('.column').forEach(col => {
+      col.addEventListener('dragover', e => {
+        e.preventDefault();
+        col.classList.add('drag-over');
+      });
+      col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+      col.addEventListener('drop', async e => {
+        e.preventDefault();
+        col.classList.remove('drag-over');
+        if (draggedTask) {
+          col.appendChild(draggedTask);
+          const newStatus = col.dataset.status;
+          const taskId = draggedTask.dataset.id;
+          await updateTaskStatus(taskId, newStatus);
+          updateCounts();
+        }
+      });
+    });
+
+    async function updateTaskStatus(taskId, newStatus) {
+      const res = await fetch("/update_task_status", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({task_id: taskId, status: newStatus})
+      });
+      const data = await res.json();
+      if (data.success) updateProgressBar();
+      else alert("Error updating task");
+    }
+
+    function updateCounts() {
+      document.getElementById('todoCount').textContent =
+        document.querySelectorAll('[data-status="To Do"] .task').length;
+      document.getElementById('progressCount').textContent =
+        document.querySelectorAll('[data-status="In Progress"] .task').length;
+      document.getElementById('doneCount').textContent =
+        document.querySelectorAll('[data-status="Done"] .task').length;
+    }
+
+    function updateProgressBar() {
+      const total = document.querySelectorAll('.task').length;
+      const done = document.querySelectorAll('[data-status="Done"] .task').length;
+      const percent = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('progressBar').style.width = percent + '%';
+      document.getElementById('progressText').innerText = percent + '%';
+    }
+
+    // ✅ Updated Add Task: includes due date prompt
+    document.querySelectorAll('.add-task-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const status = btn.dataset.status;
+        const title = prompt("Enter task title:");
+        if (!title) return;
+        const desc = prompt("Enter task description:") || "";
+        const due_date = prompt("Enter due date (YYYY-MM-DD):") || "";
+
+        const res = await fetch("/add_task", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({title, description: desc, status, due_date, project_id: {{ project.id }}})
+        });
+
+        const data = await res.json();
+        if (data.success) location.reload();
+        else alert("Error adding task");
+      });
+    });
+
+    // ✅ Updated Edit Task: allows editing due date
+    document.querySelectorAll('.edit-task').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const taskDiv = e.target.closest('.task');
+        const taskId = taskDiv.dataset.id;
+        const oldTitle = taskDiv.querySelector('strong').innerText;
+        const oldDesc = taskDiv.querySelector('small').innerText;
+        const oldDue = taskDiv.querySelectorAll('small')[1]?.innerText?.replace("📅 Due: ", "") || "";
+
+        const newTitle = prompt("Edit title:", oldTitle);
+        if (newTitle === null) return;
+        const newDesc = prompt("Edit description:", oldDesc);
+        if (newDesc === null) return;
+        const newDate = prompt("Edit due date (YYYY-MM-DD):", oldDue);
+
+        const res = await fetch("/edit_task", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({task_id: taskId, title: newTitle, description: newDesc, due_date: newDate})
+        });
+
+        const data = await res.json();
+        if (data.success) location.reload();
+        else alert("Error editing task");
+      });
+    });
+
+    // ✅ CHAT ASSISTANT SCRIPT
+    const chatBtn = document.getElementById("chat-btn");
+    const chatBox = document.getElementById("chat-assistant");
+    const chatMessages = document.getElementById("chat-messages");
+    const chatInput = document.getElementById("chat-input");
+    const chatSend = document.getElementById("chat-send");
+
+    chatBtn.addEventListener("click", () => {
+      chatBox.style.display = chatBox.style.display === "flex" ? "none" : "flex";
+    });
+
+    chatSend.addEventListener("click", sendMessage);
+    chatInput.addEventListener("keypress", e => { if (e.key === "Enter") sendMessage(); });
+
+    function appendMessage(sender, text) {
+      const msg = document.createElement("div");
+      msg.classList.add("chat-msg", sender);
+      msg.innerHTML = `${sender === "user" ? "🧑‍💻 You" : "🤖 Bot"}: ${text}`;
+      chatMessages.appendChild(msg);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const message = chatInput.value.trim();
+      if (!message) return;
+      appendMessage("user", message);
+      chatInput.value = "";
+
+      const res = await fetch("/chat_assistant", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({message, project_id: {{ project.id }}})
+      });
+      const data = await res.json();
+      appendMessage("bot", data.response);
+    }
+  </script>
+</body>
+</html>

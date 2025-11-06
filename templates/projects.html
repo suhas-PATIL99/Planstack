@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ project.name }} - Kanban Board</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        body {
+            background: radial-gradient(circle at top right, #141421, #0a0a0f);
+            color: #eee;
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+        }
+
+        .project-view {
+            background: rgba(25, 25, 35, 0.9);
+            border-radius: 16px;
+            width: 90%;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 40px;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            text-align: center;
+            animation: fadeIn 1s ease;
+        }
+
+        .project-view h2 { font-size: 32px; color: #a6a2ff; margin-bottom: 10px; }
+        .project-view p { color: #aaa; font-size: 15px; margin-bottom: 25px; }
+
+        button, .btn {
+            background: linear-gradient(90deg, #6C63FF, #00f5ff);
+            border: none;
+            color: #fff;
+            padding: 10px 20px;
+            font-size: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-weight: 600;
+        }
+        button:hover, .btn:hover { transform: scale(1.05); opacity: 0.9; }
+
+        /* ==================== ADD TASK FORM ==================== */
+        .add-task-form {
+            margin: 30px auto;
+            background: rgba(35, 35, 50, 0.85);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.5);
+            max-width: 500px;
+        }
+
+        .add-task-form input,
+        .add-task-form textarea,
+        .add-task-form button {
+            width: 90%;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: none;
+            padding: 10px;
+            background: rgba(50, 50, 60, 0.8);
+            color: #fff;
+            outline: none;
+            font-size: 14px;
+        }
+        .add-task-form textarea { resize: vertical; }
+
+        /* ==================== KANBAN BOARD ==================== */
+        .kanban-board {
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-start;
+            gap: 25px;
+            margin: 40px auto;
+            flex-wrap: wrap;
+        }
+
+        .kanban-column {
+            background: rgba(30, 30, 45, 0.95);
+            border-radius: 14px;
+            padding: 20px;
+            width: 30%;
+            min-width: 280px;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(120, 120, 255, 0.1);
+        }
+
+        .kanban-column h3 {
+            text-align: center;
+            color: #8f88ff;
+            margin-bottom: 20px;
+            font-size: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* ==================== TASK CARD ==================== */
+        .task {
+            background: rgba(45, 45, 60, 0.9);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            cursor: grab;
+            transition: 0.3s ease;
+            border: 1px solid rgba(100, 100, 255, 0.1);
+        }
+
+        .task:hover {
+            transform: translateY(-4px);
+            background: rgba(55, 55, 75, 0.95);
+        }
+
+        .task h4 { color: #a6a2ff; font-size: 17px; margin-bottom: 8px; }
+        .task p { color: #ccc; font-size: 14px; margin-bottom: 8px; }
+        .task small { color: #999; font-size: 13px; }
+
+        /* ==================== EDIT MODAL ==================== */
+        .modal {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background: rgba(40,40,60,0.95);
+            padding: 25px;
+            border-radius: 10px;
+            width: 400px;
+        }
+
+        @keyframes fadeIn { from {opacity: 0; transform: translateY(20px);} to {opacity: 1; transform: translateY(0);} }
+    </style>
+</head>
+<body>
+    <div class="project-view">
+        <h2>{{ project.name }}</h2>
+        <p>{{ project.description }}</p>
+        <button onclick="window.location.href='{{ url_for('dashboard') }}'">← Back to Dashboard</button>
+
+        <!-- ========== ADD TASK FORM ========== -->
+        <div class="add-task-form">
+            <form id="addTaskForm">
+                <input type="text" name="title" placeholder="Task Title" required>
+                <textarea name="description" placeholder="Description"></textarea>
+                <input type="date" name="due_date">
+                <button type="submit">➕ Add Task</button>
+            </form>
+        </div>
+
+        <!-- ========== KANBAN BOARD ========== -->
+        <div class="kanban-board">
+            <div class="kanban-column" id="todo" data-status="To Do">
+                <h3>To Do</h3>
+                {% for task in tasks if task.status == 'To Do' %}
+                    <div class="task" draggable="true" data-id="{{ task.id }}">
+                        <h4>{{ task.title }}</h4>
+                        <p>{{ task.description }}</p>
+                        <small>Due: {{ task.due_date }}</small><br>
+                        <button class="btn" onclick="openEditModal('{{ task.id }}','{{ task.title }}','{{ task.description }}','{{ task.due_date }}')">✏ Edit</button>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="kanban-column" id="inprogress" data-status="In Progress">
+                <h3>In Progress</h3>
+                {% for task in tasks if task.status == 'In Progress' %}
+                    <div class="task" draggable="true" data-id="{{ task.id }}">
+                        <h4>{{ task.title }}</h4>
+                        <p>{{ task.description }}</p>
+                        <small>Due: {{ task.due_date }}</small><br>
+                        <button class="btn" onclick="openEditModal('{{ task.id }}','{{ task.title }}','{{ task.description }}','{{ task.due_date }}')">✏ Edit</button>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="kanban-column" id="done" data-status="Done">
+                <h3>Done</h3>
+                {% for task in tasks if task.status == 'Done' %}
+                    <div class="task" draggable="true" data-id="{{ task.id }}">
+                        <h4>{{ task.title }}</h4>
+                        <p>{{ task.description }}</p>
+                        <small>Due: {{ task.due_date }}</small><br>
+                        <button class="btn" onclick="openEditModal('{{ task.id }}','{{ task.title }}','{{ task.description }}','{{ task.due_date }}')">✏ Edit</button>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== EDIT MODAL ========== -->
+    <div class="modal" id="editModal">
+        <div class="modal-content">
+            <h3>Edit Task</h3>
+            <form id="editTaskForm">
+                <input type="hidden" name="id" id="editId">
+                <input type="text" id="editTitle" name="title" required>
+                <textarea id="editDescription" name="description"></textarea>
+                <input type="date" id="editDueDate" name="due_date">
+                <br>
+                <button type="submit">💾 Save Changes</button>
+                <button type="button" onclick="closeEditModal()">✖ Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========== Include SortableJS ========== -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <!-- ========== Kanban Logic ========== -->
+    <script src="{{ url_for('static', filename='kanban.js') }}"></script>
+
+    <script>
+        // Handle Add Task
+        document.getElementById("addTaskForm").addEventListener("submit", e => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            fetch("/add_task", {
+                method: "POST",
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => { if(data.success) location.reload(); else alert("Error adding task"); });
+        });
+
+        // Edit Modal
+        function openEditModal(id, title, desc, due) {
+            document.getElementById("editId").value = id;
+            document.getElementById("editTitle").value = title;
+            document.getElementById("editDescription").value = desc;
+            document.getElementById("editDueDate").value = due;
+            document.getElementById("editModal").style.display = "flex";
+        }
+
+        function closeEditModal() {
+            document.getElementById("editModal").style.display = "none";
+        }
+
+        // Save Edited Task
+        document.getElementById("editTaskForm").addEventListener("submit", e => {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(e.target).entries());
+            fetch("/edit_task", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(data)
+            })
+            .then(res => res.json())
+            .then(data => { if(data.success) location.reload(); else alert("Error updating task"); });
+        });
+    </script>
+</body>
+</html>

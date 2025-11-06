@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ project.name }} | PlanStack</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    /* ===================== DARK PROJECT VIEW ===================== */
+    body.dark-project {
+      background: radial-gradient(circle at top right, #111122, #08080f);
+      color: #e6e6e6;
+      font-family: 'Poppins', sans-serif;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    /* Top Navigation Bar */
+    .dark-nav {
+      background: rgba(25, 25, 40, 0.9);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 40px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.6);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(10px);
+    }
+
+    .dark-nav h2 {
+      color: #8f88ff;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+
+    .user-info a {
+      color: #fff;
+      text-decoration: none;
+      margin-left: 15px;
+      padding: 8px 15px;
+      border-radius: 6px;
+      transition: 0.3s;
+      font-weight: 500;
+    }
+
+    .back-btn {
+      background: linear-gradient(90deg, #6C63FF, #00f5ff);
+    }
+
+    .back-btn:hover {
+      opacity: 0.85;
+      transform: scale(1.05);
+    }
+
+    .logout-btn {
+      background: linear-gradient(90deg, #ff5f5f, #ff3c3c);
+    }
+
+    .logout-btn:hover {
+      opacity: 0.85;
+      transform: scale(1.05);
+    }
+
+    /* Project Container */
+    .project-view {
+      background: rgba(30, 30, 45, 0.8);
+      border-radius: 16px;
+      max-width: 1000px;
+      margin: 50px auto;
+      padding: 40px;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(12px);
+      animation: fadeIn 1s ease;
+    }
+
+    .project-view h2 {
+      font-size: 32px;
+      color: #a59bff;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .project-desc {
+      text-align: center;
+      color: #aaa;
+      font-size: 15px;
+      margin-bottom: 40px;
+    }
+
+    /* Task Section */
+    .task-section h3 {
+      font-size: 22px;
+      color: #8f88ff;
+      text-align: left;
+      margin-bottom: 20px;
+    }
+
+    .task-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 25px;
+    }
+
+    .task-card {
+      background: rgba(45, 45, 65, 0.95);
+      border: 1px solid rgba(120, 120, 255, 0.15);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.5);
+      transition: 0.3s ease;
+      position: relative;
+    }
+
+    .task-card:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 0 30px rgba(108, 99, 255, 0.4);
+    }
+
+    .task-card.completed {
+      border: 1px solid rgba(0, 255, 150, 0.4);
+      box-shadow: 0 0 25px rgba(0, 255, 150, 0.2);
+    }
+
+    .task-card h4 {
+      font-size: 18px;
+      color: #a8a3ff;
+      margin-bottom: 10px;
+    }
+
+    .task-card p {
+      color: #cfcfcf;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .task-card small {
+      color: #aaa;
+      font-size: 13px;
+    }
+
+    .task-card small span {
+      color: #00f5ff;
+      font-weight: 600;
+    }
+
+    .task-actions {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    .task-actions a {
+      color: #00f5ff;
+      text-decoration: none;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+
+    .task-actions a:hover {
+      text-decoration: underline;
+    }
+
+    /* Add Task Form */
+    .add-task {
+      margin-top: 50px;
+      background: rgba(25, 25, 40, 0.9);
+      border-radius: 14px;
+      padding: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      max-width: 600px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .add-task h3 {
+      color: #a59bff;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .add-task input,
+    .add-task textarea,
+    .add-task select {
+      width: 100%;
+      background: rgba(55, 55, 75, 0.9);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      padding: 12px;
+      margin-bottom: 15px;
+      outline: none;
+      font-size: 15px;
+    }
+
+    .add-task button {
+      width: 100%;
+      background: linear-gradient(90deg, #6C63FF, #00f5ff);
+      border: none;
+      color: #fff;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+      font-weight: 600;
+    }
+
+    .add-task button:hover {
+      transform: scale(1.03);
+      opacity: 0.9;
+    }
+
+    /* No Task Message */
+    .no-task {
+      text-align: center;
+      color: #777;
+      font-style: italic;
+      margin: 20px 0;
+    }
+
+    /* Animation */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="dark-project">
+
+  <nav class="dark-nav">
+    <h2>PlanStack</h2>
+    <div class="user-info">
+      <a href="{{ url_for('dashboard') }}" class="back-btn">← Dashboard</a>
+      <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+    </div>
+  </nav>
+
+  <div class="project-view">
+    <h2>{{ project.name }}</h2>
+    <p class="project-desc">{{ project.description or "No description available." }}</p>
+
+    <div class="task-section">
+      <h3>Tasks</h3>
+
+      {% if tasks %}
+        <div class="task-list">
+          {% for task in tasks %}
+            <div class="task-card {% if task.status == 'Done' or task.status == 'Completed' %}completed{% endif %}">
+              <h4>{{ task.title }}</h4>
+              <p>{{ task.description or "No details provided." }}</p>
+              <small>Status: <span>{{ task.status }}</span></small>
+
+              <div class="task-actions">
+                <a href="#">Edit</a>
+                <a href="{{ url_for('delete_task_ajax', task_id=task.id) }}">Delete</a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="no-task">No tasks yet. Add one below!</p>
+      {% endif %}
+    </div>
+
+    <div class="add-task">
+      <h3>Add New Task</h3>
+      <form method="POST" action="{{ url_for('add_task_ajax', project_id=project.id) }}">
+        <input type="text" name="title" placeholder="Task Title" required>
+        <textarea name="description" placeholder="Task Details"></textarea>
+        <select name="status">
+          <option value="To Do">To Do</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Done">Done</option>
+        </select>
+        <button type="submit">Add Task</button>
+      </form>
+    </div>
+  </div>
+
+</body>
+</html>
